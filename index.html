@@ -12,6 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="محترف السلامة">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Reem+Kufi:wght@500;700&display=swap">
 <style>
 :root{--bg:#f5f1e8;--surface:#fffdf8;--surface2:#efe9da;--ink:#1c2929;--muted:#5b6965;--line:#ddd5c2;--accent:#0f766e;--accent-ink:#ffffff;--good:#15803d;--good-bg:#dcf2e1;--bad:#b91c1c;--bad-bg:#fbe3e0;--warn:#b45309;--warn-bg:#fbeccd;--shadow:0 1px 2px rgba(40,30,10,.08),0 6px 18px rgba(40,30,10,.06)}
@@ -114,20 +115,46 @@ table.t th,table.t td{text-align:right;padding:6px 8px;border-bottom:1px solid v
 .note{font-size:.85rem;color:var(--muted)}
 .model{white-space:pre-line;margin-top:6px}
 .examcard{border-inline-start:5px solid var(--accent)}
+.en-t{direction:ltr;unicode-bidi:isolate;color:var(--muted);font-size:.85em}
+.chip.src-prev{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.chip.src-trial{background:var(--surface2)}
+.xnav{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.xnav button{min-width:38px;border:1.5px solid var(--line);background:var(--surface);border-radius:8px;padding:2px 8px}
+.xnav button.an{background:var(--good-bg);border-color:var(--good)}
+.xnav button.fl{border-color:var(--warn);box-shadow:inset 0 -3px 0 var(--warn)}
+.xnav button.cur{outline:2px solid var(--accent)}
+.opt.sel{border-color:var(--accent);background:var(--surface2)}
+.xclock{font-variant-numeric:tabular-nums;font-weight:600}
+mark{background:var(--warn-bg);color:var(--ink);border-radius:3px}
+label{font-size:.9rem}
+details summary{cursor:pointer}
+@media(max-width:700px){nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}nav button{flex:none;white-space:nowrap}.brand small{display:none}}
+/* tutor */
+.skrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,auto) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.skrow:last-child{border-bottom:0}
+.sk-n{min-width:0}
+.blk{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:2px;color:var(--accent);white-space:nowrap}
+.sk-l{font-weight:600;white-space:nowrap}
+.sk-t{color:var(--muted);font-size:.85rem}
+@media(max-width:560px){.skrow{grid-template-columns:minmax(0,1fr) auto auto}.sk-t{grid-column:1/3}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
  <div class="top">
-  <div class="brand"><h1>منصة محترف السلامة والصحة المهنية</h1><small>خمس وحدات — خريطة تفاعلية، شرح، محاكاة الاختبار المقالي، ومراجعة ذكية</small></div>
+  <div class="brand"><h1>منصة محترف السلامة والصحة المهنية</h1><small>خمس وحدات — خريطة تفاعلية، شرح، محاكاة الاختبار المقالي، معلم بالأسئلة، ومراجعة ذكية</small></div>
   <button class="btn sm" data-a="theme" id="themeBtn">الوضع الداكن</button>
  </div>
  <nav id="nav">
   <button data-tab="map">الخريطة الذهنية</button>
   <button data-tab="learn">تعلم وافهم</button>
   <button data-tab="quiz">اختبر نفسك</button>
+  <button data-tab="exam">محاكاة كاملة</button>
+  <button data-tab="tutor">المعلم بالأسئلة</button>
   <button data-tab="review">راجع نقاط ضعفك</button>
+  <button data-tab="plan">خطتي</button>
+  <button data-tab="search">بحث</button>
   <button data-tab="dash">تقدمي</button>
  </nav>
 </header>
@@ -1609,7 +1636,7 @@ const QUESTIONS = [{"id":"q001","tp":"u1p4","t":"mcq","d":1,"q":"أي مما ي�
 const K='ohs-pro-platform-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const def=()=>({studied:{},chk:{},ans:{},hist:[]});
+const def=()=>({studied:{},chk:{},ans:{},hist:[],tutor:null,sr:{},days:{},plan:{exam:'',min:30},ex:null,opts:{en:true},lastBackup:0});
 let persist=true;
 function load(){try{const r=localStorage.getItem(K);if(r)return Object.assign(def(),JSON.parse(r))}catch(e){persist=false}return def()}
 function save(){try{localStorage.setItem(K,JSON.stringify(S));}catch(e){persist=false}}
@@ -1647,7 +1674,8 @@ function setTab(t){tab=t;closePanel();render();window.scrollTo({top:0})}
 function render(){
   document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===tab)));
   const m=$('#main');
-  m.innerHTML=({map:vMap,learn:vLearn,quiz:vQuiz,review:vReview,dash:vDash})[tab]();
+  if(tab==='tutor')tEnsure();
+  m.innerHTML=({map:vMap,learn:vLearn,quiz:vQuiz,review:vReview,dash:vDash,tutor:vTutor,exam:vExam,plan:vPlan,search:vSearch})[tab]();
   if(tab==='map')initMap();
 }
 
@@ -1697,8 +1725,8 @@ function openPanel(tid){
   <div class="row" style="justify-content:space-between"><span class="chip" style="border-color:${u.color}">الوحدة ${u.n}</span><button class="btn sm" data-a="closepanel">إغلاق ✕</button></div>
   <h2>${esc(t.title)}</h2><div class="en muted">${esc(t.en)}</div>
   <div class="row" style="margin:8px 0">${t.cov==='part'?'<span class="badge b-part" title="مبني على المراجعات والملخصات وتجميعات الأسئلة؛ كتيب الوحدة لم يُقرأ كاملًا">من الملخصات وتجميعات الأسئلة</span>':''}<span class="chip">الإتقان: ${s.pct==null?'غير مقاس':s.pct+'% — '+lvlN(s.pct)}</span></div>
-  <h3>الفكرة الأساسية</h3><p>${esc(t.core)}</p>
-  <h3>شرح مبسط</h3><p>${esc(t.explain)}</p>
+  <h3>الفكرة الأساسية</h3><p>${annH(t.core)}</p>
+  <h3>شرح مبسط</h3><p>${annH(t.explain)}</p>
   <h3>أهم النقاط والتعريفات</h3><ul>${t.details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>
   ${t.ext.length?`<h3>ملاحظات وتنبيهات <span class="badge b-ext">خارج الملفات أو تعارض بينها</span></h3><ul>${t.ext.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}
   <h3>المصطلحات الأساسية</h3><div class="tbl"><table class="terms">${t.terms.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])} — <span class="muted">${esc(r[2])}</span></td></tr>`).join('')}</table></div>
@@ -1707,7 +1735,7 @@ function openPanel(tid){
   <h3>ملخص سريع</h3><div class="callout">${esc(t.recap)}</div>
   <h3>علاقته بموضوعات أخرى</h3><div class="row">${t.rel.map(r=>`<button class="btn sm" data-a="topic" data-id="${r[0]}" title="${esc(r[1])}">${esc(TMAP[r[0]].title)}</button>`).join('')}</div>
   <p class="note">${t.rel.map(r=>esc(TMAP[r[0]].title.slice(0,24))+'… : '+esc(r[1])).join(' · ')}</p>
-  <h3>المصدر</h3><p class="note">${esc(t.src)}</p>
+  <h3>المصدر والمرجع</h3><p class="note">كتيب الوحدة ${u.n} — ${esc(BK[tid][2])} — ${pgs(tid)} (من فهرس الكتيب)<br>الملفات: ${esc(t.src)}</p>
   <div class="row" style="margin-top:18px"><button class="btn primary" data-a="learn" data-id="${tid}">ابدأ التعلم</button><button class="btn" data-a="quiztopic" data-id="${tid}">اختبر هذا الموضوع</button></div></div>`;
 }
 function closePanel(){$('#panelHost').innerHTML='';panelTopic=null}
@@ -1724,12 +1752,12 @@ function vLearn(){
 function lessonStep(t){
   const stepsH=`<div class="steps">${STEPS.map((s,i)=>`<button data-a="step" data-i="${i}" aria-current="${i===step}">${i+1}. ${s}</button>`).join('')}</div>`;
   let body='';
-  if(step===0)body=`<h3>لماذا هذا الموضوع مهم؟</h3><p>${esc(t.core)}</p>`;
-  if(step===1)body=`<p>${esc(t.explain)}</p>`;
-  if(step===2)body=`<ul>${t.details.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>${t.ext.length?`<p><span class="badge b-ext">خارج الملفات أو تعارض بينها</span></p><ul>${t.ext.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}<h3>أخطاء شائعة</h3><ul>${t.mistakes.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`;
+  if(step===0)body=`<h3>لماذا هذا الموضوع مهم؟</h3><p>${annH(t.core)}</p><p class="note">المرجع: كتيب الوحدة ${UMAP[t.u].n} — ${esc(BK[t.id][2])} (${pgs(t.id)})</p>`;
+  if(step===1)body=`<p>${annH(t.explain)}</p>`;
+  if(step===2)body=`<ul>${t.details.map(d=>`<li>${annH(d)}</li>`).join('')}</ul>${t.ext.length?`<p><span class="badge b-ext">خارج الملفات أو تعارض بينها</span></p><ul>${t.ext.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}<h3>أخطاء شائعة</h3><ul>${t.mistakes.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`;
   if(step===3)body=`<div class="callout">${esc(t.example)}</div>`;
   if(step===4)body=`<div class="tbl"><table class="terms">${t.terms.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])} — <span class="muted">${esc(r[2])}</span></td></tr>`).join('')}</table></div>`;
-  if(step===5)body=`<div class="callout">${esc(t.recap)}</div><p class="note">المصدر: ${esc(t.src)}</p>`;
+  if(step===5)body=`<div class="callout">${annH(t.recap)}</div><p class="note">المرجع: كتيب الوحدة ${UMAP[t.u].n}، ${pgs(t.id)} (من فهرس الكتيب) · الملفات: ${esc(t.src)}</p>`;
   if(step===6)body=checkView(t);
   const nav=`<div class="row" style="margin-top:16px">${step>0?'<button class="btn" data-a="prev">→ السابق</button>':''}${step<6?'<button class="btn primary" data-a="next">التالي ←</button>':''}</div>`;
   return `<div class="row"><span class="chip" style="border-color:${UMAP[t.u].color}">الوحدة ${UMAP[t.u].n}</span>${t.cov==='part'?'<span class="badge b-part">من الملخصات وتجميعات الأسئلة</span>':''}</div><h2>${esc(t.title)}</h2><div class="muted" style="direction:ltr;text-align:right">${esc(t.en)}</div>${stepsH}${body}${nav}`;
@@ -1766,6 +1794,7 @@ function startQuiz(scope,label,opts){
   opts=opts||{};let pool;
   if(scope==='weak'){const ids=new Set(weakTopics().map(x=>x.t.id));pool=OBJ.filter(q=>ids.has(q.tp))}
   else if(scope==='retest')pool=wrongQs();
+  else if(scope==='due')pool=dueQs();
   else pool=poolFor(scope);
   if(!pool.length){Q={empty:true,label};render();return}
   const pr=q=>{const l=latest(q.id);return !l?1:l.ok?2:0};
@@ -1809,10 +1838,10 @@ function quizQ(){
   const c=Q.cur,q=c.q,total=Q.list.length;
   let h=`<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(Q.label)}</b><span class="muted">السؤال ${Q.i+1} من ${total}</span></div><div class="bar" style="margin:8px 0"><i style="width:${Q.i/total*100}%"></i></div>
   <div class="qmeta"><span class="chip">${q.ex?'مقالي':TYPEN[q.t]}</span><span class="chip">${DN[q.d]}</span><span class="chip">${esc(TMAP[q.tp].title.slice(0,40))}</span>${c.re?'<span class="badge b-ext">أعيد بصياغة مختلفة</span>':''}</div>
-  <div class="qtext">${esc(c.text)}</div>`;
+  <div class="qtext">${annH(c.text)}</div>`;
   if(q.t==='mcq'||q.t==='scen'){
     h+='<div class="opts">';
-    c.perm.forEach(i=>{let cls='';if(c.answered){if(i===q.a)cls='ok';else if(c.pick===i)cls='no'}h+=`<button class="opt ${cls}" data-a="qopt" data-i="${i}" ${c.answered?'disabled':''}>${esc(q.o[i])}</button>`});
+    c.perm.forEach(i=>{let cls='';if(c.answered){if(i===q.a)cls='ok';else if(c.pick===i)cls='no'}h+=`<button class="opt ${cls}" data-a="qopt" data-i="${i}" ${c.answered?'disabled':''}>${annH(q.o[i])}</button>`});
     h+='</div>';
   }else if(q.t==='tf'){
     h+='<div class="opts">';
@@ -1841,13 +1870,13 @@ function feedback(c){
     const items=Object.keys(q.w).filter(i=>+i!==q.a);
     if(items.length)h+=`<div style="margin-top:6px"><b>لماذا استُبعدت الخيارات الأخرى؟</b><ul style="margin:4px 0">${items.map(i=>`<li>«${esc(q.o[i])}»: ${esc(q.w[i])}</li>`).join('')}</ul></div>`;
   }
-  h+=`<div class="note" style="margin-top:6px">الموضوع: ${esc(TMAP[q.tp].title)} · المصدر: ${esc(q.src)}</div></div>`;
+  h+=(c.ok?'':whyTopic(q))+srcHtml(q)+srNote(q.id)+'</div>';
   h+=`<div class="row" style="margin-top:12px"><button class="btn primary" data-a="qnext">${Q.i+1<Q.list.length?'السؤال التالي ←':'عرض النتيجة'}</button></div>`;
   return h;
 }
 function record(ok,extra){
   const c=Q.cur;c.answered=true;c.ok=ok;Object.assign(c,extra||{});
-  const arr=S.ans[c.q.id]||(S.ans[c.q.id]=[]);arr.push({ok,ts:Date.now()});
+  const arr=S.ans[c.q.id]||(S.ans[c.q.id]=[]);arr.push({ok,ts:Date.now()});srUpd(c.q.id,ok);
   Q.res.push({qid:c.q.id,ok});save();render();
 }
 function quizResult(){
@@ -1870,8 +1899,8 @@ function quizResult(){
 function vReview(){
   const wt=weakTopics(),wq=wrongQs();
   const answered=Object.keys(S.ans).length;
-  if(!answered)return `<div class="card"><h2>راجع نقاط ضعفك</h2><p>لا توجد نتائج بعد. أجب عن اختبار واحد على الأقل لتظهر تحليلات الضعف هنا.</p><button class="btn primary" data-a="qmenu">ابدأ اختبارًا</button></div>`;
-  let h=`<div class="card"><h2>الموضوعات التي تحتاج مراجعة</h2>`;
+  if(!answered)return vDueCard()+`<div class="card"><h2>راجع نقاط ضعفك</h2><p>لا توجد نتائج بعد. أجب عن اختبار واحد على الأقل لتظهر تحليلات الضعف هنا.</p><button class="btn primary" data-a="qmenu">ابدأ اختبارًا</button></div>`;
+  let h=vDueCard()+`<div class="card" style="margin-top:14px"><h2>الموضوعات التي تحتاج مراجعة</h2>`;
   h+=wt.length?`<div class="tbl"><table class="t"><tr><th>الموضوع</th><th>الإتقان</th><th>أخطاء</th><th></th></tr>${wt.map(x=>`<tr><td>${esc(x.t.title)}</td><td>${x.s.pct==null?'يحتاج المزيد من الأسئلة':x.s.pct+'%'}</td><td>${x.s.n-x.s.ok}</td><td><button class="btn sm" data-a="learn" data-id="${x.t.id}">راجع</button> <button class="btn sm" data-a="quiztopic" data-id="${x.t.id}">اختبر</button></td></tr>`).join('')}</table></div>`:'<p>لا أخطاء حالية في آخر إجاباتك.</p>';
   h+=`<div class="row" style="margin-top:12px"><button class="btn primary" data-a="qstart" data-s="weak" data-l="اختبار نقاط الضعف">اختبار يستهدف نقاط ضعفي</button><button class="btn" data-a="qstart" data-s="retest" data-l="إعادة اختبار الأخطاء">إعادة اختبار الأخطاء (${wq.length}) بصياغة مختلفة</button></div>
   <p class="note">الأسئلة تُسحب من بنك المنهج (${QUESTIONS.length} سؤالًا) مع إعطاء الأولوية لما أخطأت فيه، وتُعاد بصياغة بديلة وخيارات مرتبة من جديد.</p></div>`;
@@ -1891,11 +1920,621 @@ function vDash(){
   const wt=weakTopics().slice(0,5);
   h+=`<div class="grid g2" style="margin-top:14px"><div class="card"><h3>أكثر الموضوعات خطأً</h3>${wt.length?`<ol>${wt.map(x=>`<li>${esc(x.t.title)} — ${x.s.n-x.s.ok} خطأ</li>`).join('')}</ol>`:'<p class="muted">لا أخطاء بعد.</p>'}</div>
   <div class="card"><h3>درجات الاختبارات السابقة</h3>${S.hist.length?`<ul>${S.hist.slice(-8).reverse().map(x=>`<li>${esc(x.label)}: ${x.pct}% (${x.ok}/${x.n}) <span class="muted">${new Date(x.ts).toLocaleDateString('ar-SA')}</span></li>`).join('')}</ul>`:'<p class="muted">لم تُجرِ اختبارًا بعد.</p>'}</div></div>`;
-  h+=`<div class="card" style="margin-top:14px"><h3>حفظ التقدم ونقله</h3><p class="note">${persist?'يُحفظ تقدمك تلقائيًا في هذا المتصفح فقط.':'⚠ المتصفح لا يسمح بالحفظ التلقائي هنا؛ استخدم التصدير أدناه لحفظ تقدمك.'} للانتقال إلى جهاز آخر انسخ النص وألصقه في الجهاز الآخر.</p>
-  <div class="row"><button class="btn" data-a="export">تصدير التقدم (نسخ)</button><button class="btn" data-a="import">استيراد من النص</button><button class="btn" data-a="reset">تصفير التقدم</button></div>
-  <textarea id="xfer" style="margin-top:10px" placeholder="هنا يظهر نص التقدم عند التصدير، أو الصق نصًا ثم اضغط استيراد"></textarea><div id="xmsg" class="note"></div></div>`;
+  h+=vStats()+vBackup();
   return h;
 }
+
+/* ---------- TUTOR: المعلم بالأسئلة (فكرته مستوحاة من مهارة socratic-tutor لـ Jane Street، رخصة MIT) ---------- */
+const TLV=['لا أعرفه بعد','سمعت به','أتابع الشرح','أحل بمساعدة','أحل باستقلال','أستطيع تعليمه'];
+const TMAXA={mcq:3,scen:3,order:3,tf:2,fill:2,short:2};
+const TPH={diag:'التشخيص',learn:'التعلم بالأسئلة',ready:'جاهز للتقييم النهائي',final:'التقييم النهائي',passed:'اجتزت التقييم',failed:'لم تجتز التقييم'};
+let TU=null,tuTarget=4,tuMsg='';
+const T=()=>S.tutor;
+const tTopics=()=>TOPICS.filter(t=>t.u===T().scope);
+const tLv=id=>T().lv[id]||0;
+const tClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const tPC=()=>({p:0,cl:0,nt:0,es:0,adv:0});
+const tBlank=(scope,target)=>({scope,target,phase:'diag',lv:{},pc:{},ev:{},note:{},told:{},lastT:{},last:{},n:0,diff:0,okc:0,dq:[],di:0,dres:{},fq:[],fi:0,fres:[],fsum:null,focus:null,nextTid:null});
+const tKey=q=>{const l=latest(q.id);return (!l?0:l.ok?2:1)+Math.random()*.6};
+
+function tStart(scope,target){
+  const t=tBlank(scope,target),easy=[],hard=[];
+  TOPICS.filter(x=>x.u===scope).forEach(x=>{
+    const p=OBJ.filter(q=>q.tp===x.id).sort((a,b)=>a.d-b.d);
+    if(!p.length)return;
+    const e=shuffle(p.filter(q=>q.d===p[0].d))[0];easy.push(e.id);
+    const hp=p.filter(q=>q.id!==e.id&&q.d>=Math.max(2,e.d));
+    const h=hp.length?shuffle(hp.filter(q=>q.d===hp[hp.length-1].d))[0]:p.find(q=>q.id!==e.id);
+    if(h)hard.push(h.id);
+  });
+  t.dq=shuffle(easy).concat(shuffle(hard));
+  S.tutor=t;TU=null;tuMsg='';save();render();window.scrollTo({top:0});
+}
+function tEnsure(){const t=T();if(t&&!TU&&(t.phase==='diag'||t.phase==='learn'||t.phase==='final'))tNext()}
+function tNext(){
+  const t=T();TU=null;
+  if(t.phase==='diag'){
+    if(t.di>=t.dq.length){tPlace();return}
+    tOpen(QMAP[t.dq[t.di]],'diag');return;
+  }
+  if(t.phase==='final'){
+    if(t.fi>=t.fq.length){tFinish();return}
+    tOpen(QMAP[t.fq[t.fi]],'final');return;
+  }
+  if(t.phase!=='learn')return;
+  const sub=tTopics(),open=sub.filter(x=>tLv(x.id)<t.target);
+  if(!open.length){t.phase='ready';save();return}
+  let tid=null,mode='learn';
+  if(t.nextTid&&open.some(x=>x.id===t.nextTid))tid=t.nextTid;
+  else if(t.n%4===3){
+    const rv=sub.filter(x=>tLv(x.id)>=3&&(t.n-(t.lastT[x.id]??-9))>=3).sort((a,b)=>(t.lastT[a.id]??-9)-(t.lastT[b.id]??-9))[0];
+    if(rv){tid=rv.id;mode='review'}
+  }
+  if(!tid&&t.focus&&open.some(x=>x.id===t.focus))tid=t.focus;
+  if(!tid)tid=open.slice().sort((a,b)=>tLv(a.id)-tLv(b.id)||(t.lastT[a.id]??-9)-(t.lastT[b.id]??-9))[0].id;
+  t.nextTid=null;
+  tOpen(tPick(tid),mode);
+}
+function tPick(tid){
+  const t=T(),lv=tLv(tid),pc=t.pc[tid]||tPC();
+  const want=tClamp((lv<=1?1:lv<=3?2:3)+t.diff,1,3);
+  let pool=OBJ.filter(q=>q.tp===tid);
+  if(lv>=4&&t.target>=5&&!pc.es){const es=ESS.filter(q=>q.tp===tid);if(es.length)pool=es}
+  if(!pool.length)pool=QUESTIONS.filter(q=>q.tp===tid);
+  const recent=t.last[tid]||[];
+  let c=pool.filter(q=>!recent.includes(q.id));if(!c.length)c=pool;
+  const sc=q=>{const l=latest(q.id);return Math.abs(q.d-want)*10+(!l?0:l.ok?4:1)+Math.random()};
+  return c.slice().sort((a,b)=>sc(a)-sc(b))[0];
+}
+function tOpen(q,mode){
+  const l=latest(q.id),re=!!(l&&!l.ok&&q.q2&&mode!=='diag');
+  const c={q,tid:q.tp,mode,text:re?q.q2:q.q,re,att:0,state:'ask',pick:null,eli:[],msg:'',ok1:null,ok:null,told:false,val:'',hit:0,ch:null,lvMsg:''};
+  if(q.o)c.perm=shuffle(q.o.map((_,i)=>i));
+  if(q.t==='order'){c.ord=shuffle(q.items).slice();if(c.ord.join()===q.items.join())c.ord.reverse()}
+  TU=c;
+}
+function tPlace(){
+  const t=T();
+  tTopics().forEach(x=>{
+    const r=t.dres[x.id]||[],e=r[0],h=r[1];let L=0;
+    if(e&&e.ok&&h&&h.ok)L=3;else if(e&&e.ok)L=2;else if(h&&h.ok)L=1;
+    t.lv[x.id]=L;t.pc[x.id]=tPC();
+  });
+  t.phase='learn';t.n=0;tuMsg='انتهى التشخيص. هذا مستواك المبدئي، وسنبدأ من أضعف موضوع. المستوى يُكتسب بالأداء ولا يُمنح.';
+  save();tNext();
+}
+function tEval(ok,extra){
+  const c=TU,q=c.q,t=T();c.att++;Object.assign(c,extra||{});
+  if(c.att===1){
+    c.ok1=ok;
+    (S.ans[q.id]||(S.ans[q.id]=[])).push({ok,ts:Date.now(),tutor:1});srUpd(q.id,ok);
+    if(c.mode==='diag')(t.dres[c.tid]=t.dres[c.tid]||[]).push({ok,d:q.d});
+    else if(c.mode==='final')t.fres.push({tid:c.tid,ok,q:q.id});
+    else if(ok&&c.mode==='learn'&&(q.t==='mcq'||q.t==='scen')&&(t.okc++%3===2||tLv(c.tid)>=3)){
+      const wr=q.o.map((_,i)=>i).filter(i=>i!==q.a);
+      c.ch={txt:q.o[shuffle(wr)[0]],pending:true};
+    }else tScore(c.tid,ok,q,c,false);
+  }
+  if(c.mode==='diag'||c.mode==='final'){
+    c.state='resolved';c.ok=ok;
+    if(c.mode==='diag')t.di++;else t.fi++;
+  }else if(ok){c.state='resolved';c.ok=true}
+  else if(c.att>=TMAXA[q.t]){tExplain(c)}
+  else c.msg=tHint(c);
+  save();render();
+}
+function tExplain(c){const t=T();c.state='resolved';c.ok=false;c.told=true;t.told[c.tid]=t.n;t.nextTid=c.tid}
+function tHint(c){
+  const q=c.q,core=TMAP[c.tid].core;
+  if(q.t==='mcq'||q.t==='scen'){
+    c.eli.push(c.pick);
+    const w=q.w&&q.w[c.pick];
+    return w?`لاحظ هذه النقطة عن الخيار الذي اخترته: «${w}» فهل ما زال يناسب السؤال؟ استبعدناه، جرّب من جديد.`:`استبعدنا اختيارك. ارجع إلى الفكرة الأساسية للموضوع: «${core}» ثم قل: أي الخيارات الباقية يتسق معها؟`;
+  }
+  if(q.t==='tf')return `ليست دقيقة بعد. اسأل نفسك: هل يتفق حكمك مع هذه الفكرة: «${core}»؟`;
+  if(q.t==='fill')return `ليست هي. الإجابة الصحيحة من ${words(q.a[0])} كلمة. تذكّر الفكرة: «${core}»`;
+  if(q.t==='order'){const k=c.ord.filter((s,i)=>s===q.items[i]).length;return `وضعت ${k} من ${q.items.length} عناصر في مكانها الصحيح. أيها تظن أنه في غير مكانه؟ وما الذي يجب أن يسبقه منطقيًا؟`}
+  if(q.t==='short')return `غطّيت ${c.hit} من ${q.keys.length} محاور رئيسية. أعد صياغة إجابتك وتأكد أنك أجبت عن كل أجزاء السؤال.`;
+  return '';
+}
+function tScore(tid,ok,q,c,def){
+  const t=T(),pc=t.pc[tid]||(t.pc[tid]=tPC());
+  const clean=!(t.told[tid]!=null&&t.n-t.told[tid]<=2);
+  (t.ev[tid]=t.ev[tid]||[]).push({q:q.id,ok,cl:clean,m:c.mode});
+  t.ev[tid]=t.ev[tid].slice(-30);
+  t.lastT[tid]=t.n;
+  t.last[tid]=((t.last[tid]||[]).concat(q.id)).slice(-4);
+  const L=tLv(tid);
+  if(!ok){
+    pc.p=0;pc.cl=0;pc.nt=0;
+    const nt=t.note[tid]||[];if(!nt.includes(q.id))nt.push(q.id);t.note[tid]=nt.slice(-6);
+    if(c.mode==='review'&&L>0){t.lv[tid]=L-1;t.pc[tid]=tPC();c.lvMsg='نزل مستواك في «'+TMAP[tid].title+'» إلى '+(L-1)+'/5 لأنك أخطأت في مراجعة غير معلنة.'}
+    return;
+  }
+  const dmin=L+1<=2?1:2;
+  if(q.d>=dmin){pc.p++;if(clean)pc.cl++;if(q.t!=='tf')pc.nt++}
+  if(q.ex)pc.es=1;
+  if(q.d>=3||def)pc.adv=1;
+  if(pc.p>=2&&pc.cl>=1&&pc.nt>=1&&(L+1<5||(pc.es&&pc.adv))){
+    t.lv[tid]=L+1;t.pc[tid]=tPC();
+    c.lvMsg='ارتفع مستواك في «'+TMAP[tid].title+'» إلى '+(L+1)+'/5: '+TLV[L+1]+'.';
+  }
+}
+function tFinalBuild(){
+  const t=T(),q=[];
+  tTopics().forEach(x=>{
+    const pool=OBJ.filter(z=>z.tp===x.id&&z.d>=2),src=pool.length?pool:OBJ.filter(z=>z.tp===x.id);
+    if(!src.length)return;
+    const rec=t.last[x.id]||[],c=src.filter(z=>!rec.includes(z.id));
+    q.push((c.length?c:src).map(z=>[tKey(z),z.id]).sort((a,b)=>a[0]-b[0])[0][1]);
+  });
+  const es=ESS.filter(z=>TMAP[z.tp].u===t.scope);
+  const sc=OBJ.filter(z=>TMAP[z.tp].u===t.scope&&z.t==='scen');
+  const integ=(es.length?shuffle(es)[0]:sc.length?shuffle(sc)[0]:shuffle(OBJ.filter(z=>TMAP[z.tp].u===t.scope))[0]);
+  t.fq=shuffle(q).concat(integ?[integ.id]:[]);t.fi=0;t.fres=[];t.fsum=null;t.phase='final';
+}
+function tFinish(){
+  const t=T(),r=t.fres,ok=r.filter(x=>x.ok).length,pct=r.length?Math.round(ok/r.length*100):0;
+  t.fsum={ok,n:r.length,pct,pass:pct>=80};
+  if(t.fsum.pass)t.phase='passed';
+  else{
+    t.phase='failed';
+    r.filter(x=>!x.ok).forEach(x=>{t.lv[x.tid]=Math.min(tLv(x.tid),t.target-1);t.pc[x.tid]=tPC()});
+  }
+  S.hist.push({ts:Date.now(),label:'المعلم — التقييم النهائي للوحدة '+UMAP[t.scope].n,ok,n:r.length,pct});
+  save();
+}
+function tCorrect(q){
+  if(q.t==='mcq'||q.t==='scen')return q.o[q.a];
+  if(q.t==='tf')return q.a?'صح':'خطأ';
+  if(q.t==='fill')return q.a[0];
+  if(q.t==='order')return q.items.map((s,i)=>(i+1)+') '+s).join(' ← ');
+  return q.model;
+}
+function tExport(){
+  const t=T(),u=UMAP[t.scope];
+  return ['حالة المعلم بالأسئلة — الوحدة '+u.n+': '+u.title+' | الهدف '+t.target+'/5',...tTopics().map(x=>'- '+x.title+': '+tLv(x.id)+'/5'+((t.note[x.id]||[]).length?' | مفاهيم تحتاج مراجعة: '+t.note[x.id].length:'')),'OHS-TUTOR:'+JSON.stringify(t)].join('\n');
+}
+function tImport(txt){
+  const i=txt.indexOf('OHS-TUTOR:');if(i<0)throw 0;
+  const o=JSON.parse(txt.slice(i+10).split('\n')[0].trim());
+  if(!o||!UMAP[o.scope]||!o.lv||!TPH[o.phase])throw 0;
+  S.tutor=Object.assign(tBlank(o.scope,o.target||4),o);TU=null;save();
+}
+
+/* --- الواجهة --- */
+function tSetupView(){
+  return `<div class="card examcard"><h2>المعلم بالأسئلة</h2>
+  <p>هنا لا أشرح لك أولًا؛ أسألك. أبدأ بتشخيص قصير بلا أي شرح لأعرف مستواك في كل موضوع، ثم أسألك سؤالًا واحدًا في كل مرة. إذا أخطأت لا أعطيك الجواب: أسألك سؤالًا أضيق يكشف التناقض في تفكيرك، ولا أشرح إلا بعد محاولتين أو ثلاث، ثم أعيد اختبار الفكرة من زاوية أخرى.</p>
+  <ul><li>المستوى من 0 إلى 5 لكل موضوع، ويُكتسب ولا يُمنح: فحصان مستقلان على الأقل، أحدهما بلا أي مساعدة.</li><li>أعيد اختبار مواضيع سابقة بلا إنذار، والخطأ فيها يخفض مستواك.</li><li>أحيانًا أعترض على إجابتك الصحيحة لأرى هل تتمسك بها.</li><li>لا تنتهي الجلسة إلا بتقييم نهائي مختلط بعد بلوغ الهدف في كل المواضيع.</li></ul>
+  <p class="note">هذا المعلم يعمل بدون ذكاء اصطناعي: أسئلته وتلميحاته من بنك المنهج، فلا يحاورك بنص حر. إجابتك الأولى في كل سؤال فقط تُسجَّل في تقدمك. الفكرة مستوحاة من مهارة socratic-tutor (Jane Street، رخصة MIT).</p>
+  <h3>اختر الوحدة</h3><div class="row" style="margin-bottom:8px"><span>الهدف:</span><button class="btn sm ${tuTarget===4?'primary':''}" data-tu="target" data-v="4">مستوى 4 (أحل باستقلال)</button><button class="btn sm ${tuTarget===5?'primary':''}" data-tu="target" data-v="5">مستوى 5 (إتقان كامل)</button></div>
+  <div class="grid g2">${UNITS.map(u=>{const n=TOPICS.filter(x=>x.u===u.id).length;return `<div class="card"><h3 style="color:${u.color}">الوحدة ${u.n}: ${esc(u.title)}</h3><p class="muted">${n} مواضيع · ${OBJ.filter(q=>TMAP[q.tp].u===u.id).length} سؤالًا موضوعيًا</p><button class="btn primary" data-tu="start" data-u="${u.id}">ابدأ التشخيص</button></div>`}).join('')}</div></div>
+  <div class="card" style="margin-top:14px"><h3>استئناف جلسة محفوظة</h3><textarea id="tuState" placeholder="الصق كتلة الحالة المحفوظة (تحتوي سطر OHS-TUTOR)"></textarea><div class="row" style="margin-top:8px"><button class="btn" data-tu="resume">استئناف</button></div><div class="note" id="tuMsgEl">${esc(tuMsg)}</div></div>`;
+}
+function tMapView(){
+  const t=T(),sub=tTopics(),placed=t.phase!=='diag';
+  const sum=sub.reduce((a,x)=>a+tLv(x.id),0),pct=placed?Math.round(sum/(sub.length*5)*100):0;
+  let h=`<div class="card"><div class="row" style="justify-content:space-between"><h3>خريطة مهاراتك</h3><span>${placed?'الإجمالي '+pct+'%':'تُحدَّد بعد التشخيص'}</span></div><div class="bar" style="margin:8px 0"><i style="width:${pct}%"></i></div>`;
+  sub.forEach(x=>{
+    const L=tLv(x.id),cur=!!TU&&TU.tid===x.id&&TU.mode!=='review'&&t.phase==='learn';
+    h+=`<div class="skrow"><span class="sk-n">${esc(x.title)}</span><span class="blk" aria-label="${L} من 5">${placed?'█'.repeat(L)+'░'.repeat(5-L):'░░░░░'}</span><span class="sk-l">${placed?L+'/5':'—'}</span><span class="sk-t">${placed&&L>=t.target?'✓ '+TLV[L]:cur?'◂ التركيز الحالي':''}</span>${placed&&L<t.target&&t.phase==='learn'?`<button class="btn sm" data-tu="focus" data-id="${x.id}">${t.focus===x.id?'تركيز ✓':'ركّز'}</button>`:'<span></span>'}</div>`;
+  });
+  return h+'</div>';
+}
+function tAns(c){
+  const q=c.q,ask=c.state==='ask',hide=c.mode==='diag'||c.mode==='final',showOk=!hide&&(c.ok||c.told);
+  let h='';
+  if(q.t==='mcq'||q.t==='scen'){
+    h+='<div class="opts">';
+    c.perm.forEach(i=>{let cls='';if(c.eli.includes(i))cls='no';else if(showOk&&i===q.a)cls='ok';
+      h+=`<button class="opt ${cls}" data-tu="opt" data-i="${i}" ${(!ask||c.eli.includes(i))?'disabled':''} ${(hide&&!ask&&c.pick===i)?'style="border-color:var(--accent)"':''}>${esc(q.o[i])}</button>`});
+    h+='</div>';
+  }else if(q.t==='tf'){
+    h+='<div class="opts">';
+    [true,false].forEach(v=>{let cls=showOk&&v===q.a?'ok':'';h+=`<button class="opt ${cls}" data-tu="tf" data-v="${v}" ${!ask?'disabled':''} ${(hide&&!ask&&c.pick===v)?'style="border-color:var(--accent)"':''}>${v?'صح':'خطأ'}</button>`});
+    h+='</div>';
+  }else if(q.t==='fill'){
+    h+=`<div class="row" style="margin:12px 0"><input type="text" id="tFill" placeholder="اكتب إجابتك" ${!ask?'disabled':''} value="${esc(c.val||'')}" autocomplete="off">${ask?'<button class="btn primary" data-tu="fill">تحقق</button>':''}</div>`;
+  }else if(q.t==='order'){
+    h+=`<ul class="ordl">${c.ord.map((s,i)=>`<li><b>${i+1}</b><span>${esc(s)}</span>${ask?`<span class="sbtn" style="flex:none"><button class="btn sm" data-tu="mv" data-i="${i}" data-d="-1" ${i===0?'disabled':''} aria-label="أعلى">▲</button><button class="btn sm" data-tu="mv" data-i="${i}" data-d="1" ${i===c.ord.length-1?'disabled':''} aria-label="أسفل">▼</button></span>`:''}</li>`).join('')}</ul>${ask?'<button class="btn primary" data-tu="order">تحقق من الترتيب</button>':''}`;
+  }else if(q.t==='short'){
+    h+=`<textarea id="shortIn" ${!ask?'disabled':''} placeholder="اكتب إجابتك بأسلوبك" style="min-height:200px">${esc(c.val||'')}</textarea><div class="note"><span id="wc">${words(c.val||'')}</span> كلمة${q.wc?' — المطلوب '+q.wc+' كلمة على الأقل':''}</div>${ask?'<div style="margin-top:10px"><button class="btn primary" data-tu="short">أجب</button></div>':''}`;
+  }
+  return h;
+}
+function tFb(c){
+  const t=T(),q=c.q;
+  if(c.state==='ask')return c.msg?`<div class="callout"><b>سؤال أضيق:</b> ${esc(c.msg)}</div>`:'';
+  if(c.mode==='diag'||c.mode==='final'){
+    const last=c.mode==='diag'?t.di>=t.dq.length:t.fi>=t.fq.length;
+    return `<div class="fb" style="border:1px solid var(--line);background:var(--surface2)"><b class="h">سُجّلت إجابتك</b><span class="note">${c.mode==='diag'?'لا شرح قبل نهاية التشخيص.':'لا تغذية راجعة قبل نهاية التقييم.'}</span></div><div class="row" style="margin-top:12px"><button class="btn primary" data-tu="next">${last?(c.mode==='diag'?'اعرض مستواي':'اعرض النتيجة'):'السؤال التالي ←'}</button></div>`;
+  }
+  let h='';
+  if(c.told){
+    h+=`<div class="fb no"><b class="h">${c.att?'لم نصل بعد '+c.att+' محاولات: هذا هو الجواب':'شرح مباشر بطلبك'}</b><div>الإجابة الصحيحة: ${q.t==='short'?'<div class="model">'+esc(q.model)+'</div>':'<b>'+esc(tCorrect(q))+'</b>'}</div>${q.t!=='short'&&q.e?`<div>${esc(q.e)}</div>`:''}${(q.t==='mcq'||q.t==='scen')&&q.w?`<ul style="margin:4px 0">${Object.keys(q.w).filter(i=>+i!==q.a).map(i=>`<li>«${esc(q.o[i])}»: ${esc(q.w[i])}</li>`).join('')}</ul>`:''}${srcHtml(q)}<div class="note" style="margin-top:6px">سأعيد اختبار هذه الفكرة بسؤال من زاوية أخرى، وما بعده مباشرة لا يُحتسب فحصًا مستقلًا.</div></div>`;
+  }else if(c.ok){
+    h+=`<div class="fb ok"><b class="h">${c.att===1?'صحيح ✓':'صحيح بعد '+c.att+' محاولات'}</b>${c.att>1?'<span class="note">لا يُحتسب فحصًا مستقلًا لأنك احتجت إلى مساعدة.</span>':''}${q.t==='short'?'<div class="note">التصحيح بالكلمات المفتاحية وقد يخطئ.</div>':''}${c.ch&&c.ch.res==='hold'&&q.e?'<div>'+esc(q.e)+'</div>':''}</div>`;
+  }
+  if(c.ch&&c.ch.pending)h+=`<div class="callout"><b>اعتراض:</b> زميلك يرى أن «${esc(c.ch.txt)}» هي الصحيحة. هل أنت متأكد من إجابتك؟</div><div class="row"><button class="btn primary" data-tu="hold">أتمسك بإجابتي</button><button class="btn" data-tu="change">أغيّر إجابتي</button></div>`;
+  else{
+    if(c.ch&&c.ch.res==='change')h+=`<div class="fb no"><b class="h">كانت إجابتك الأولى صحيحة وغيّرتها تحت الضغط</b>لن تُحتسب هذه المحاولة فحصًا ناجحًا. الصحيحة: <b>${esc(tCorrect(q))}</b>${q.e?'<div>'+esc(q.e)+'</div>':''}</div>`;
+    if(c.mode==='review')h+='<div class="note">كان هذا سؤال مراجعة متباعدة بلا إنذار.</div>';
+    if(c.lvMsg)h+=`<div class="callout">${esc(c.lvMsg)}</div>`;
+    h+='<div class="row" style="margin-top:12px"><button class="btn primary" data-tu="next">السؤال التالي ←</button></div>';
+  }
+  return h;
+}
+function tQCard(){
+  const c=TU,t=T(),q=c.q;
+  const lab=c.mode==='diag'?'التشخيص '+Math.min(t.di+(c.state==='ask'?1:0),t.dq.length)+' من '+t.dq.length:c.mode==='final'?'التقييم النهائي '+Math.min(t.fi+(c.state==='ask'?1:0),t.fq.length)+' من '+t.fq.length:'تعلّم';
+  return `<div class="card"><div class="qmeta"><span class="chip">${lab}</span><span class="chip">${q.ex?'مقالي':TYPEN[q.t]}</span><span class="chip">${esc(TMAP[c.tid].title.slice(0,40))}</span>${c.re?'<span class="badge b-ext">بصياغة مختلفة</span>':''}</div><div class="qtext">${annH(c.text)}</div>${tAns(c)}${tFb(c)}</div>`;
+}
+function tTail(){
+  const t=T();let h='';
+  if(t.phase==='ready')h+=`<div class="card examcard"><h2>وصلت إلى الهدف في كل المواضيع</h2><p>الخطوة الأخيرة تقييم نهائي مختلط: سؤال عن كل موضوع وسؤال تكاملي، بلا تلميحات ولا تغذية راجعة حتى النهاية. النجاح من 80% فأكثر.</p><button class="btn primary" data-tu="finalstart">ابدأ التقييم النهائي</button></div>`;
+  if(t.phase==='passed'||t.phase==='failed'){
+    const f=t.fsum,pass=t.phase==='passed';
+    const weak=tTopics().map(x=>({x,n:(t.note[x.id]||[]).length,L:tLv(x.id)})).filter(r=>r.n>0).sort((a,b)=>b.n-a.n||a.L-b.L).slice(0,4);
+    const wq=[].concat(...tTopics().map(x=>t.note[x.id]||[])).slice(-5).map(id=>QMAP[id]).filter(Boolean);
+    h+=`<div class="card"><h2>${pass?'اجتزت التقييم النهائي':'لم تجتز التقييم النهائي بعد'}</h2><div class="big" style="color:${pass?'var(--good)':'var(--bad)'}">${f.pct}%</div><p>أجبت صحيحًا عن ${f.ok} من ${f.n} (النجاح من 80%).</p>
+    ${weak.length?`<h3>أضعف نقاطك</h3><ul>${weak.map(r=>`<li>${esc(r.x.title)} — أخطاء في ${r.n} سؤال، ومستواك ${r.L}/5</li>`).join('')}</ul>`:''}
+    ${wq.length?`<h3>أسئلة تعثرت فيها</h3><ul>${wq.map(q=>`<li>${esc(q.q)}</li>`).join('')}</ul>`:''}
+    <div class="row" style="margin-top:12px">${pass?'<button class="btn primary" data-tu="restart">ابدأ وحدة أخرى</button>':'<button class="btn primary" data-tu="back">العودة إلى التعلم</button>'}</div></div>`;
+  }
+  return h;
+}
+function vTutor(){
+  const t=T();if(!t)return tSetupView();
+  const u=UMAP[t.scope],cmd=t.phase==='learn'||t.phase==='diag'||t.phase==='final';
+  let h=`<div class="card"><div class="row" style="justify-content:space-between"><div><h2>المعلم بالأسئلة — الوحدة ${u.n}</h2><div class="muted">${esc(u.title)} · الهدف: مستوى ${t.target}/5 في كل موضوع</div></div><span class="chip">${TPH[t.phase]}</span></div>
+  <div class="row" style="margin-top:10px">${t.phase==='learn'?`<button class="btn sm" data-tu="easier">أسهل</button><span class="chip">الصعوبة: ${t.diff>0?'أصعب':t.diff<0?'أسهل':'عادية'}</span><button class="btn sm" data-tu="harder">أصعب</button>${TU&&TU.state==='ask'?'<button class="btn sm" data-tu="tell">قولي مباشرة</button>':''}`:''}<button class="btn sm" data-tu="end">إنهاء الجلسة</button></div>${tuMsg&&cmd?`<div class="callout">${esc(tuMsg)}</div>`:''}</div>`;
+  h+=`<div style="margin-top:14px">${tMapView()}</div>`;
+  if(TU&&cmd)h+=`<div style="margin-top:14px">${tQCard()}</div>`;
+  h+=`<div style="margin-top:14px">${tTail()}</div>`;
+  h+=`<div class="card" style="margin-top:14px"><h3>حفظ الحالة واستئنافها</h3><p class="note">احفظ كتلة الحالة والصقها لاحقًا (حتى في متصفح آخر) لتكمل من حيث توقفت. تدخل الحالة أيضًا في تصدير التقدم من لوحة «تقدمي».</p><textarea id="tuState" placeholder="تظهر هنا كتلة الحالة عند الحفظ، أو الصق كتلة محفوظة ثم اضغط استئناف"></textarea><div class="row" style="margin-top:8px"><button class="btn" data-tu="export">حفظ الحالة (نسخ)</button><button class="btn" data-tu="resume">استئناف من نص</button></div><div class="note" id="tuMsgEl"></div></div>`;
+  return h;
+}
+function tAct(a,b){
+  const t=T(),c=TU,say=m=>{const e=$('#tuMsgEl');if(e)e.textContent=m};
+  switch(a){
+    case 'target':tuTarget=+b.dataset.v;render();return;
+    case 'start':tStart(b.dataset.u,tuTarget);return;
+    case 'resume':{const v=$('#tuState').value;try{tImport(v);tuMsg='تم استئناف الجلسة.';render()}catch(_){say('النص غير صالح. الصق كتلة الحالة كاملة بما فيها سطر OHS-TUTOR.')}return}
+    case 'export':{const x=$('#tuState');x.value=tExport();x.select();try{navigator.clipboard.writeText(x.value).then(()=>say('تم النسخ. احفظ النص في مكان آمن.'),()=>say('حدد النص وانسخه يدويًا.'))}catch(_){say('حدد النص وانسخه يدويًا.')}return}
+    case 'end':if(b.dataset.sure){S.tutor=null;TU=null;tuMsg='';save();render()}else{b.dataset.sure='1';b.textContent='اضغط مرة أخرى لإنهاء الجلسة'}return;
+    case 'restart':S.tutor=null;TU=null;tuMsg='';save();render();return;
+    case 'back':t.phase='learn';TU=null;tuMsg='رجعنا إلى التعلم. المواضيع التي أخطأت فيها نزلت دون الهدف.';save();render();return;
+    case 'finalstart':tFinalBuild();TU=null;tuMsg='';save();render();return;
+    case 'harder':t.diff=tClamp(t.diff+1,-1,1);save();render();return;
+    case 'easier':t.diff=tClamp(t.diff-1,-1,1);save();render();return;
+    case 'focus':t.focus=t.focus===b.dataset.id?null:b.dataset.id;save();render();return;
+    case 'tell':if(c&&c.state==='ask'&&(c.mode==='learn'||c.mode==='review')){tExplain(c);save();render()}return;
+    case 'next':
+      if(!c||c.state!=='resolved')return;
+      if(c.mode==='learn'||c.mode==='review')t.n++;
+      tuMsg='';tNext();save();render();window.scrollTo({top:0});return;
+    case 'hold':if(c&&c.ch&&c.ch.pending){c.ch.pending=false;c.ch.res='hold';tScore(c.tid,true,c.q,c,true);save();render()}return;
+    case 'change':if(c&&c.ch&&c.ch.pending){c.ch.pending=false;c.ch.res='change';c.ok=false;tScore(c.tid,false,c.q,c,false);save();render()}return;
+  }
+  if(!c||c.state!=='ask')return;
+  switch(a){
+    case 'opt':c.pick=+b.dataset.i;tEval(c.pick===c.q.a);return;
+    case 'tf':c.pick=b.dataset.v==='true';tEval(c.pick===c.q.a);return;
+    case 'fill':{const v=$('#tFill').value;if(!v.trim())return;c.val=v;tEval(c.q.a.some(x=>strip(x)===strip(v)));return}
+    case 'mv':{const i=+b.dataset.i,d=+b.dataset.d,o=c.ord;[o[i],o[i+d]]=[o[i+d],o[i]];render();return}
+    case 'order':tEval(c.ord.join('|')===c.q.items.join('|'));return;
+    case 'short':{const v=$('#shortIn').value;if(!v.trim())return;const nv=norm(v),q=c.q;const hit=q.keys.filter(g=>g.some(k=>{const nk=norm(k);return nk&&nv.includes(nk)})).length;tEval(hit/q.keys.length>=0.7,{val:v,hit});return}
+  }
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tu]');if(b)tAct(b.dataset.tu,b)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='tFill'){const b=document.querySelector('[data-tu="fill"]');b&&b.click()}});
+
+/* ========= V2: حفظ دائم، مراجع الكتيبات، محاكاة كاملة، تكرار متباعد، خطة، بحث ========= */
+/* أرقام الصفحات مأخوذة من فهرس كل كتيب (الترقيم المطبوع) — مستوى الجزء/القسم، لا مستوى السؤال */
+const BK={
+ u1p1:[7,27,'الجزء 1: مبادئ السلامة والصحة المهنية وتطبيقها (1.1–1.4 ومعلومات الإدارة)'],
+ u1p2:[28,44,'الجزء 2: قوانين ولوائح السلامة والامتثال (2.1–2.4)'],
+ u1p3:[45,59,'الجزء 3: نظام الإدارة والسياسات (3.1–3.4)'],
+ u1p4:[60,68,'الجزء 4: الحوكمة (4.1–4.4)'],
+ u1p5:[69,74,'الجزء 5: جمع بيانات السلامة والصحة المهنية (5.1–5.4)'],
+ u2p1:[6,25,'الجزء 1: الإدارة الفعالة للمخاطر (1.1–1.5)'],
+ u2p2:[26,37,'الجزء 2: المخاطر والأخطار في مكان العمل (2.1–2.4)'],
+ u2p3:[38,52,'الجزء 3: السيطرة على المخاطر (2.4–2.8)'],
+ u2p4:[53,60,'الجزء 4: ضمان الجودة والتحسين المستمر (4.1–4.3)'],
+ u3p1:[5,12,'الجزء 1: التدقيق من المبادئ إلى التطبيق (1.1–1.4)'],
+ u3p2:[13,20,'الجزء 2: التدقيق والتفتيش (2.1–2.4) وإدارة مستندات التدقيق'],
+ u3p3:[21,32,'الجزء 2: استراتيجيات التفتيش (2.5–2.7) والملاحق'],
+ u4p1:[5,27,'الجزء 1: التخطيط للاستجابة للحوادث والأحداث'],
+ u4p2:[28,39,'الجزء 2: جاهزية الاستجابة لحالات الطوارئ'],
+ u4p3:[40,53,'الجزء 3: التنسيق وإدارة الطوارئ والتدريب'],
+ u4p4:[55,72,'الجزء 4: التحقيق في الحوادث والإبلاغ'],
+ u5p1:[5,21,'الجزء 1: الثقافة التنظيمية الناجحة (1.1–1.3)'],
+ u5p2:[22,30,'الجزء 2: بناء ثقافة تنظيمية فعالة (2.1–2.2)'],
+ u5p3:[31,36,'الجزء 3: مراجعة فاعلية السلامة (3.1–3.2)']
+};
+const DAYMS=864e5,INT=[1,2,4,8,16,32];
+const dk=ts=>{const d=new Date(ts||Date.now());return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pgs=tid=>{const b=BK[tid];return b?'ص '+b[0]+'–'+b[1]:''};
+const isExt=q=>/معرفة عامة|صياغة عامة|موقع/.test(q.src||'');
+function origin(q){const s=q.src||'';
+  if(/جامع أسئلة|فبراير|تجميعة/.test(s))return 'prev';
+  if(/التجريبي/.test(s))return 'trial';
+  return 'auth'}
+const ORIGN={prev:'دفعات سابقة',trial:'اختبار تجريبي',auth:'مؤلف من الكتيب/الملخص'};
+function origTags(q){const s=q.src||'',t=[];
+  if(/جامع أسئلة/.test(s))t.push('جامع الدفعتين 5 و6 (السنة غير مذكورة في الملف)');
+  if(/فبراير/.test(s))t.push('اختبار فبراير 2022');
+  if(/تجميعة/.test(s))t.push('تجميعة الأسئلة المتكررة');
+  return t}
+
+/* ---- نشاط وتكرار متباعد (Leitner) ---- */
+function markAct(k,n){const key=dk(),d=S.days[key]||(S.days[key]={q:0,st:0,rv:0});d[k]=(d[k]||0)+(n||1)}
+function srApply(e,ok,now){if(ok){e.b=Math.min(Math.max(e.b,0)+1,6);e.due=now+INT[e.b-1]*DAYMS}else{e.b=0;e.due=now}}
+function srUpd(qid,ok){
+  const now=Date.now(),e=S.sr[qid]||{b:-1,due:0,ts:0,pb:-1},wasDue=e.ts&&e.due<=now;
+  e.pb=e.b;srApply(e,ok,now);e.ts=now;S.sr[qid]=e;markAct('q');if(wasDue)markAct('rv');
+}
+function srRedo(qid,ok){const e=S.sr[qid];if(!e)return;e.b=e.pb;srApply(e,ok,Date.now())}
+const dueQs=()=>QUESTIONS.filter(q=>S.sr[q.id]&&S.sr[q.id].due<=Date.now()).sort((a,b)=>S.sr[a.id].due-S.sr[b.id].due);
+function srNote(qid){const e=S.sr[qid];if(!e)return '';
+  const d=Math.round((e.due-Date.now())/DAYMS);
+  return `<div class="note">${e.b===0?'ستعود إليك هذه المسألة في قائمة المراجعة اليوم حتى تجيب عنها صحيحًا.':'ستعود إليك هذه المسألة للمراجعة بعد '+(d<=1?'يوم':d+' أيام')+' تقريبًا (تكرار متباعد).'}</div>`}
+function streak(){let n=0;const d=new Date(),act=x=>{const r=S.days[dk(x.getTime())];return r&&(r.q>0||r.st>0)};
+  if(!act(d))d.setDate(d.getDate()-1);
+  while(act(d)){n++;d.setDate(d.getDate()-1)}return n}
+
+/* ---- المصدر والمرجع ---- */
+function srcHtml(q){
+  const t=TMAP[q.tp],o=origin(q),tags=origTags(q);
+  return `<div class="note" style="margin-top:6px">الموضوع: <button class="btn sm" data-a="learn" data-id="${q.tp}">${esc(t.title.slice(0,45))}</button> · <span class="chip src-${o}">${ORIGN[o]}</span>${tags.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}${isExt(q)?'<span class="badge b-ext">خارج الكتيب</span>':''}<br>المرجع: كتيب الوحدة ${UMAP[t.u].n} — ${esc(BK[q.tp][2])} (${pgs(q.tp)}) · الملف: ${esc(q.src)}</div>`}
+function whyTopic(q){const t=TMAP[q.tp];return `<div class="callout"><b>ربطها بالموضوع:</b> ${esc(t.core)}</div>`}
+
+/* ---- المصطلح الإنجليزي بجانب العربي ---- */
+const TERMS=TOPICS.flatMap(t=>t.terms.map(r=>({en:r[0],ar:r[1]}))).filter(r=>r.ar.length>=4&&/[A-Za-z]/.test(r.en));
+function annH(txt){
+  const s=String(txt);if(!(S.opts&&S.opts.en))return esc(s);
+  const low=s.toLowerCase(),hits=[],seen={};
+  for(const t of TERMS){
+    if(seen[t.en]||low.includes(t.en.toLowerCase())||t.en.split(/[^A-Za-z]+/).some(w=>w.length>=4&&low.includes(w.toLowerCase())))continue;
+    let ar=t.ar,i=s.indexOf(ar),len=ar.length;
+    if(i<0&&ar.indexOf('ال')===0){ar=ar.slice(2);i=s.indexOf(ar);len=ar.length}
+    if(i>=0&&ar.length>=4&&!hits.some(h=>i<h.e&&i+len>h.s)){hits.push({s:i,e:i+len,en:t.en});seen[t.en]=1}
+    if(hits.length>=6)break;
+  }
+  hits.sort((a,b)=>a.s-b.s);
+  let out='',p=0;
+  for(const h of hits){out+=esc(s.slice(p,h.e))+' <bdi class="en-t">('+esc(h.en)+')</bdi>';p=h.e}
+  return out+esc(s.slice(p));
+}
+
+/* ---- حفظ دائم: تصدير/استيراد/دمج ---- */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(_){}
+const envelope=()=>JSON.stringify({app:'ohs-pro-platform',v:2,exported:new Date().toISOString(),state:S});
+function parseBackup(txt){
+  const o=JSON.parse(txt.trim());const st=(o&&o.app==='ohs-pro-platform'&&o.state)?o.state:o;
+  if(!st||typeof st!=='object'||!st.ans||!st.studied)throw 0;return st}
+function mergeState(a,b){ // a = محلي، b = مستورد
+  const r=Object.assign(def(),a);
+  Object.keys(b.studied||{}).forEach(k=>{if(b.studied[k])r.studied[k]=true});
+  Object.keys(b.chk||{}).forEach(k=>{r.chk[k]=Math.max(r.chk[k]||0,b.chk[k]||0)});
+  Object.keys(b.ans||{}).forEach(k=>{const seen=new Set((r.ans[k]||[]).map(x=>x.ts));r.ans[k]=(r.ans[k]||[]).concat((b.ans[k]||[]).filter(x=>!seen.has(x.ts))).sort((x,y)=>x.ts-y.ts)});
+  const hs=new Set(r.hist.map(x=>x.ts+x.label));r.hist=r.hist.concat((b.hist||[]).filter(x=>!hs.has(x.ts+x.label))).sort((x,y)=>x.ts-y.ts);
+  Object.keys(b.sr||{}).forEach(k=>{if(!r.sr[k]||(b.sr[k].ts||0)>(r.sr[k].ts||0))r.sr[k]=b.sr[k]});
+  Object.keys(b.days||{}).forEach(k=>{const x=r.days[k]||{},y=b.days[k];r.days[k]={q:Math.max(x.q||0,y.q||0),st:Math.max(x.st||0,y.st||0),rv:Math.max(x.rv||0,y.rv||0)}});
+  if(!r.tutor&&b.tutor)r.tutor=b.tutor;
+  if(!r.plan.exam&&b.plan&&b.plan.exam)r.plan=Object.assign({},r.plan,b.plan);
+  return r}
+function vBackup(){
+  const n=Object.keys(S.ans).length,old=S.lastBackup?Math.floor((Date.now()-S.lastBackup)/DAYMS):null;
+  const warn=n&&(old==null||old>=7)?`<div class="callout"><b>تنبيه:</b> ${old==null?'لم تحفظ نسخة احتياطية بعد':'آخر نسخة احتياطية قبل '+old+' يومًا'}. تقدمك مخزن في هذا المتصفح فقط وقد يضيع عند مسح بيانات المتصفح أو تغيير الجهاز.</div>`:'';
+  return `<div class="card" style="margin-top:14px"><h3>حفظ التقدم ونقله بين الأجهزة</h3>${warn}
+  <p class="note">${persist?'يُحفظ تقدمك تلقائيًا داخل هذا المتصفح فقط.':'⚠ المتصفح لا يسمح بالحفظ التلقائي هنا؛ استخدم التصدير لحفظ تقدمك.'} للنقل: اضغط «نسخ نسخة احتياطية»، احفظ النص في ملاحظاتك أو بريدك أو واتساب، ثم في الجهاز الآخر الصقه واضغط «دمج» (يُبقي الاثنين) أو «استبدال».</p>
+  <div class="row"><button class="btn primary" data-v="bkexp">نسخ نسخة احتياطية</button><button class="btn" data-v="bkmerge">دمج مع تقدمي الحالي</button><button class="btn" data-v="bkimp">استبدال تقدمي</button><label class="btn">اختيار ملف نسخة<input type="file" id="bkfile" accept=".json,.txt,text/plain,application/json" hidden></label><button class="btn" data-a="reset">تصفير التقدم</button></div>
+  <textarea id="xfer" style="margin-top:10px" placeholder="يظهر هنا نص النسخة عند التصدير، أو الصق نصًا ثم اختر دمج أو استبدال"></textarea><div id="xmsg" class="note"></div></div>`}
+
+/* ---- إحصائيات حسب الموضوع + تقرير الأخطاء ---- */
+function tStats(tid){
+  const qs=QUESTIONS.filter(q=>q.tp===tid);let att=0,ok=0,dq=0,qa=0,last=0;
+  qs.forEach(q=>{const a=S.ans[q.id]||[];if(a.length)qa++;a.forEach(x=>{att++;if(x.ok)ok++;last=Math.max(last,x.ts)});if(S.sr[q.id]&&S.sr[q.id].due<=Date.now())dq++});
+  return {tot:qs.length,qa,att,ok,pct:att?Math.round(ok/att*100):null,due:dq,last}}
+function vStats(){
+  const rows=TOPICS.map(t=>({t,s:tStats(t.id)}));
+  return `<div class="card" style="margin-top:14px"><h3>إحصائيات حسب الموضوع</h3><div class="tbl"><table class="t"><tr><th>الموضوع</th><th>أسئلة أجبت عنها</th><th>المحاولات</th><th>الصحيح</th><th>مستحق للمراجعة</th></tr>${rows.map(r=>`<tr><td><button class="btn sm" data-a="learn" data-id="${r.t.id}">${esc('و'+UMAP[r.t.u].n+' — '+r.t.title.slice(0,38))}</button></td><td>${r.s.qa}/${r.s.tot}</td><td>${r.s.att}</td><td>${r.s.pct==null?'—':r.s.pct+'%'}</td><td>${r.s.due}</td></tr>`).join('')}</table></div>
+  <div class="row" style="margin-top:10px"><button class="btn" data-v="errcopy">نسخ تقرير أخطائي الحالية</button><button class="btn" data-v="errtsv">نسخ كجدول (لـ Excel)</button></div><textarea id="xrep0" style="margin-top:10px" placeholder="يظهر هنا تقرير الأخطاء عند النسخ"></textarea></div>`}
+function ansText(q,a){
+  if(a==null||a==='')return 'لم تجب';
+  if(q.t==='mcq'||q.t==='scen')return q.o[a];
+  if(q.t==='tf')return a?'صح':'خطأ';
+  if(q.t==='order')return a.join(' ← ');
+  return String(a)}
+function errReport(items,fmt){ // items: [{q,a}]
+  const hdr=['الوحدة','الموضوع','السؤال','إجابتك','الإجابة الصحيحة','الشرح','المرجع','المصدر'];
+  const rows=items.map(({q,a})=>{const t=TMAP[q.tp];return [UMAP[t.u].n,t.title,q.q,ansText(q,a),tCorrect(q),(q.t==='short'?'':q.e||''),'كتيب الوحدة '+UMAP[t.u].n+' '+pgs(q.tp),q.src||'']});
+  if(fmt==='tsv')return [hdr].concat(rows).map(r=>r.map(c=>String(c).replace(/[\t\r\n]+/g,' ')).join('\t')).join('\n');
+  return 'تقرير الأخطاء — منصة محترف السلامة — '+new Date().toLocaleDateString('ar-SA')+'\nعدد الأسئلة: '+rows.length+'\n\n'+rows.map((r,i)=>(i+1)+') [الوحدة '+r[0]+'] '+r[1]+'\nالسؤال: '+r[2]+'\nإجابتك: '+r[3]+'\nالصحيحة: '+r[4]+(r[5]?'\nالشرح: '+r[5]:'')+'\nالمرجع: '+r[6]+'\nالمصدر: '+r[7]).join('\n\n')}
+const curWrong=()=>wrongQs().map(q=>({q,a:null}));
+function copyTxt(txt,ta,msg){if(ta){ta.value=txt;ta.select()}
+  try{navigator.clipboard.writeText(txt).then(()=>msg('تم النسخ.'),()=>msg('حدّد النص وانسخه يدويًا.'))}catch(_){msg('حدّد النص وانسخه يدويًا.')}}
+
+/* ---- مراجعة مستحقة (تكرار متباعد) ---- */
+function vDueCard(){
+  const d=dueQs();
+  return `<div class="card examcard"><h2>مراجعة اليوم (تكرار متباعد)</h2><p class="muted">الأسئلة التي أخطأت فيها تعود فورًا، والتي أجبتها صحيحًا تعود بعد 1 ثم 2 ثم 4 ثم 8 ثم 16 ثم 32 يومًا.</p><div class="big">${d.length}</div><p class="muted">سؤالًا مستحقًّا الآن.</p>${d.length?`<button class="btn primary" data-a="qstart" data-s="due" data-l="مراجعة اليوم" data-n="15">ابدأ مراجعة اليوم (حتى 15 سؤالًا)</button>`:'<p>لا شيء مستحق الآن.</p>'}</div>`}
+
+/* ---- البحث داخل المحتوى ---- */
+let sq='';
+function hl(text,toks){let s=esc(text);toks.forEach(t=>{if(t.length>1){try{s=s.replace(new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>')}catch(_){}}});return s}
+function searchHtml(q){
+  const n=norm(q);if(n.length<2)return '<p class="note">اكتب كلمة أو أكثر (بالعربية أو الإنجليزية) للبحث في الشرح والمصطلحات وبنك الأسئلة.</p>';
+  const toks=n.split(' '),has=t=>{const x=norm(t);return toks.every(k=>x.includes(k))};
+  const raw=q.trim().split(/\s+/);
+  const ts=TOPICS.filter(t=>has([t.title,t.en,t.core,t.explain,t.example,t.recap].concat(t.details,t.mistakes).join(' ')));
+  const tm=[];TOPICS.forEach(t=>t.terms.forEach(r=>{if(has(r.join(' ')))tm.push({t,r})}));
+  const qs=QUESTIONS.filter(x=>has([x.q,x.q2||'',x.e||'',x.model||'',(x.o||[]).join(' '),(x.items||[]).join(' ')].join(' ')));
+  let h=`<p class="note">${ts.length} موضوعًا · ${tm.length} مصطلحًا · ${qs.length} سؤالًا</p>`;
+  if(ts.length)h+=`<h3>الموضوعات</h3><div class="grid">${ts.map(t=>`<div class="card"><button class="btn sm" data-a="topic" data-id="${t.id}">${hl(t.title,raw)}</button> <span class="en-t">${esc(t.en)}</span><div class="note">${esc(pgs(t.id))} — الوحدة ${UMAP[t.u].n}</div></div>`).join('')}</div>`;
+  if(tm.length)h+=`<h3>المصطلحات</h3><div class="tbl"><table class="terms">${tm.slice(0,40).map(x=>`<tr><td>${hl(x.r[0],raw)}</td><td>${hl(x.r[1],raw)} — <span class="muted">${hl(x.r[2],raw)}</span> <button class="btn sm" data-a="topic" data-id="${x.t.id}">الموضوع</button></td></tr>`).join('')}</table></div>`;
+  if(qs.length)h+=`<h3>الأسئلة</h3>${qs.slice(0,30).map(x=>`<details class="card" style="margin-bottom:8px"><summary>${hl(x.q,raw)} <span class="note">— ${esc(TMAP[x.tp].title.slice(0,30))}</span></summary><p><b>الإجابة:</b> ${esc(tCorrect(x))}</p>${x.t!=='short'&&x.e?`<p>${esc(x.e)}</p>`:''}${srcHtml(x)}</details>`).join('')}${qs.length>30?'<p class="note">ظهرت أول 30 نتيجة؛ ضيّق البحث.</p>':''}`;
+  if(!ts.length&&!tm.length&&!qs.length)h+='<p>لا نتائج. جرّب كلمة أقصر أو مرادفًا.</p>';
+  return h}
+function vSearch(){return `<div class="card"><h2>بحث داخل المحتوى</h2><input type="text" id="sq" placeholder="مثال: PDCA أو التدقيق أو Hierarchy of Controls" value="${esc(sq)}" autocomplete="off"><div id="sres" style="margin-top:12px">${searchHtml(sq)}</div></div>`}
+
+/* ---- الخطة والمطابقة ---- */
+function vPlan(){
+  const due=dueQs().length,d=S.days[dk()]||{q:0,st:0,rv:0},nextT=TOPICS.find(t=>!S.studied[t.id]),wk=weakTopics()[0],sk=streak();
+  const done=TOPICS.filter(t=>S.studied[t.id]).length;
+  const tasks=[
+   {ok:due===0||d.rv>=10,min:10,txt:due?`راجع ${Math.min(due,15)} سؤالًا مستحقًّا (المستحق ${due})`:'لا مراجعات مستحقة الآن',btn:due?`<button class="btn sm primary" data-a="qstart" data-s="due" data-l="مراجعة اليوم" data-n="15">ابدأ</button>`:''},
+   {ok:!nextT||d.st>=1,min:12,txt:nextT?`ادرس موضوعًا جديدًا: ${nextT.title} (${pgs(nextT.id)} من كتيب الوحدة ${UMAP[nextT.u].n})`:'أنهيت شرح كل المواضيع',btn:nextT?`<button class="btn sm primary" data-a="learn" data-id="${nextT.id}">ابدأ</button>`:''},
+   {ok:d.q>=10,min:8,txt:wk?`أجب عن 10 أسئلة تستهدف أضعف موضوع: ${wk.t.title}`:'أجب عن 10 أسئلة من المنهج كله',btn:wk?`<button class="btn sm primary" data-a="quiztopic" data-id="${wk.t.id}">ابدأ</button>`:`<button class="btn sm primary" data-a="qstart" data-s="all" data-l="الاختبار الشامل">ابدأ</button>`}];
+  const tot=tasks.reduce((a,t)=>a+t.min,0),left=Math.ceil((new Date(S.plan.exam||0)-new Date())/DAYMS);
+  let h=`<div class="grid g2"><div class="card examcard"><h2>مهمة اليوم</h2><p class="muted">حوالي ${tot} دقيقة (مناسبة لنصف ساعة يوميًا).</p>${tasks.map(t=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>${t.ok?'✅':'⬜'} ${esc(t.txt)} <span class="note">· ${t.min} د</span></span>${t.ok?'':t.btn}</div>`).join('')}</div>
+  <div class="card"><h2>أيام الالتزام المتتالية</h2><div class="big">${sk}</div><p class="muted">${sk?'يوم متتالٍ بنشاط (سؤال أو شرح).':'ابدأ اليوم لتبدأ السلسلة.'} ${(d.q>0||d.st>0)?'اليوم محسوب ✓':'اليوم لم يُحسب بعد.'}</p></div></div>
+  <div class="card" style="margin-top:14px"><h3>موعد الاختبار</h3><div class="row"><label>التاريخ: <input type="date" id="pexam" value="${esc(S.plan.exam||'')}" style="width:auto"></label></div>`;
+  if(S.plan.exam){
+    if(left<=0)h+='<p>التاريخ المحدد قد مضى. عدّله إذا تغيّر الموعد.</p>';
+    else{const rem=TOPICS.length-done,days=Math.max(left-7,1);h+=`<p>بقي ${left} يومًا. المطلوب شرحه: ${rem} موضوعًا. لإنهاء الشرح قبل الاختبار بأسبوع تحتاج حوالي ${Math.ceil(rem/days*10)/10} موضوع في اليوم، ثم أسبوع للمحاكاة والمراجعة. <span class="note">(اقتراح حسابي بسيط وليس قاعدة رسمية.)</span></p>`}
+  }else h+='<p class="muted">لم تحدد موعد الاختبار بعد؛ حدده عند حجزه ليظهر العد التنازلي.</p>';
+  h+='</div><div class="card" style="margin-top:14px"><h3>نسبة الإنجاز لكل وحدة</h3><p class="note">الإنجاز = 40% شرح مكتمل + 40% إتقان من الاختبارات (غير المقاس يحسب صفرًا) + 20% تغطية أسئلة البنك.</p>';
+  UNITS.forEach(u=>{
+    const ts=TOPICS.filter(t=>t.u===u.id),st=ts.filter(t=>S.studied[t.id]).length,qs=QUESTIONS.filter(q=>TMAP[q.tp].u===u.id),cov=qs.filter(q=>(S.ans[q.id]||[]).length).length;
+    const ms=ts.map(t=>topicStat(t.id).pct||0),mast=ms.reduce((a,b)=>a+b,0)/ts.length,pct=Math.round(40*st/ts.length+0.4*mast+20*cov/qs.length);
+    h+=`<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><b style="color:${u.color}">الوحدة ${u.n}: ${esc(u.title)}</b><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%;background:${u.color}"></i></div><span class="note">شرح ${st}/${ts.length} · إتقان ${Math.round(mast)}% · أسئلة جُرّبت ${cov}/${qs.length}</span></div>`});
+  h+='</div>'+vConform()+vBackup();
+  return h}
+function vConform(){
+  const extQ=QUESTIONS.filter(isExt),ext=TOPICS.filter(t=>t.ext.length);
+  const pv=QUESTIONS.filter(q=>origin(q)==='prev').length,tr=QUESTIONS.filter(q=>origin(q)==='trial').length,au=QUESTIONS.length-pv-tr;
+  return `<div class="card" style="margin-top:14px"><h3>مطابقة المحتوى مع الكتيبات الرسمية</h3>
+  <p class="note">الأجزاء الرسمية في فهارس الكتيبات الخمسة: 5 + 4 + 2 + 4 + 3 = 18 جزءًا. المنصة فيها ${TOPICS.length} موضوعًا لأن الوحدة الثالثة (جزآن في الكتيب) قُسّم جزؤها الثاني إلى موضوعين: «التدقيق مقابل التفتيش» و«استراتيجيات التفتيش». باقي الوحدات تطابق أجزاءها واحدًا لواحد.</p>
+  <div class="tbl"><table class="t"><tr><th>الموضوع</th><th>الجزء في الكتيب</th><th>الصفحات</th><th>أسئلة</th><th>خارج الكتيب</th></tr>${TOPICS.map(t=>{const q=QUESTIONS.filter(x=>x.tp===t.id);return `<tr><td>${esc(t.title.slice(0,40))}</td><td>${esc(BK[t.id][2])}</td><td>${pgs(t.id)}</td><td>${q.length}</td><td>${q.filter(isExt).length+(t.ext.length?' + '+t.ext.length+' ملاحظة':'')}</td></tr>`}).join('')}</table></div>
+  <ul><li>أرقام الصفحات من فهرس كل كتيب (الترقيم المطبوع)، على مستوى الجزء لا السؤال الواحد.</li><li>${extQ.length} سؤالًا مصنفًا «خارج الكتيب» (مصدره معرفة عامة أو صياغة عامة أو موقع)، و${ext.length} موضوعات فيها ملاحظات خارج الملفات أو تعارض بينها (تظهر بوسم برتقالي). تُستبعد هذه الأسئلة من المحاكاة الكاملة افتراضيًا.</li><li>توزيع البنك: ${pv} من دفعات سابقة، ${tr} من الاختبار التجريبي، ${au} مؤلفة من الكتيب والملخصات.</li><li>شرح المواضيع مبني على الملخصات وتجميعات الأسئلة والمراجعات، ولم يُقرأ كل كتيب قراءة حرفية كاملة، فراجع الكتيب نفسه عند أي شك.</li></ul></div>`}
+
+/* ---- محاكاة الاختبار والاختبار المؤجل ---- */
+const xT=()=>S.ex;
+function skHit(q,v){const nv=norm(v);return q.keys.filter(g=>g.some(k=>{const nk=norm(k);return nk&&nv.includes(nk)})).length}
+function xGrade(q,a){
+  if(a==null||a===''||(Array.isArray(a)&&!a.length))return {ans:false,ok:false};
+  if(q.t==='mcq'||q.t==='scen'||q.t==='tf')return {ans:true,ok:a===q.a};
+  if(q.t==='fill')return {ans:true,ok:q.a.some(x=>strip(x)===strip(a))};
+  if(q.t==='order')return {ans:true,ok:a.join('|')===q.items.join('|')};
+  const hit=skHit(q,a);return {ans:true,ok:hit/q.keys.length>=0.6,hit}}
+function xStart(X){X.ids.forEach(id=>{const q=QMAP[id];if(q.o)X.perm[id]=shuffle(q.o.map((_,i)=>i));if(q.t==='order'){let o=shuffle(q.items).slice();if(o.join()===q.items.join())o.reverse();X.ord[id]=o}});S.ex=X;save();render();window.scrollTo({top:0})}
+const mkX=(mode,label,ids,min)=>({mode,label,ids,ans:{},mvd:{},flag:{},perm:{},ord:{},i:0,t0:Date.now(),lim:min*60,done:false,res:null,view:'all',conf:false});
+function pickBalanced(pool,n){const by={};shuffle(pool).forEach(q=>(by[q.tp]=by[q.tp]||[]).push(q));const ks=shuffle(Object.keys(by)),out=[];let k=0;while(out.length<n&&ks.some(t=>by[t].length)){const t=ks[k++%ks.length];if(by[t].length)out.push(by[t].shift())}return out}
+function xMock(){
+  const num=(id,d)=>{const e=$(id);const v=e?+e.value:d;return isFinite(v)&&v>=0?v:d};
+  const min=num('#xm',120)||120,no=num('#xo',6),ne=num('#xe',1),ext=$('#xext')&&$('#xext').checked,src=$('#xsrc')?$('#xsrc').value:'all';
+  const ok=q=>(ext||!isExt(q))&&(src==='all'||origin(q)===src);
+  let ids=[];
+  UNITS.forEach(u=>{ids=ids.concat(pickBalanced(OBJ.filter(q=>TMAP[q.tp].u===u.id&&ok(q)),no).map(q=>q.id),pickBalanced(ESS.filter(q=>TMAP[q.tp].u===u.id&&ok(q)),ne).map(q=>q.id))});
+  if(!ids.length)return;
+  xStart(mkX('mock','محاكاة الاختبار الكامل',ids,min))}
+function xDef(){
+  const sc=$('#dscope').value,n=Math.max(1,+$('#dn').value||10),min=Math.max(0,+$('#dt').value||0);
+  let pool;
+  if(sc==='weak'){const w=new Set(weakTopics().map(x=>x.t.id));pool=OBJ.filter(q=>w.has(q.tp))}
+  else if(sc==='due')pool=dueQs().filter(q=>!q.ex);
+  else if(sc==='wrong')pool=wrongQs().filter(q=>!q.ex);
+  else pool=poolFor(sc==='all'?'all':sc);
+  pool=pool.filter(q=>!isExt(q)||$('#dext').checked);
+  if(!pool.length){xMsg='لا أسئلة في هذا النطاق.';render();return}
+  xStart(mkX('def','اختبار بإجابة مؤجلة',shuffle(pool).slice(0,n).map(q=>q.id),min))}
+let xMsg='';
+function xRemain(X){return X.lim?Math.max(0,X.lim-Math.floor((Date.now()-X.t0)/1000)):null}
+const fmtT=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
+function xFinish(){
+  const X=S.ex;if(!X||X.done)return;
+  const now=Date.now();X.res=X.ids.map(id=>{const q=QMAP[id],g=xGrade(q,q.t==='order'?(X.mvd[id]?X.ord[id]:null):X.ans[id]);
+    if(g.ans){(S.ans[id]||(S.ans[id]=[])).push({ok:g.ok,ts:now,exam:1});srUpd(id,g.ok)}
+    return {id,ans:g.ans,ok:g.ok,hit:g.hit}});
+  X.done=true;X.tEnd=now;
+  const ok=X.res.filter(r=>r.ok).length;S.hist.push({ts:now,label:X.label,ok,n:X.res.length,pct:Math.round(ok/X.res.length*100)});
+  save();render();window.scrollTo({top:0})}
+function vExam(){
+  const X=xT();
+  if(!X){
+    const oo=(UNITS.length*6),dueN=dueQs().length;
+    return `<div class="card examcard"><h2>محاكاة الاختبار الكامل</h2><p class="muted">اختبار بوقت محدد وبلا أي تصحيح أو تلميح حتى التسليم، موزّع بالتساوي على الوحدات الخمس. لم أجد في ملفاتك عدد أسئلة الاختبار الرسمي ولا توزيعه، فالأرقام أدناه افتراضية وتقدر تعدلها.</p>
+    <div class="row"><label>المدة (دقيقة) <input type="number" id="xm" value="120" min="10" max="300" style="width:90px"></label><label>موضوعي لكل وحدة <input type="number" id="xo" value="6" min="0" max="20" style="width:90px"></label><label>مقالي لكل وحدة <input type="number" id="xe" value="1" min="0" max="5" style="width:90px"></label></div>
+    <div class="row" style="margin-top:8px"><label>المصدر <select id="xsrc" style="width:auto"><option value="all">كل البنك</option><option value="prev">دفعات سابقة فقط</option><option value="trial">الاختبار التجريبي فقط</option><option value="auth">المؤلف من الكتيب فقط</option></select></label><label><input type="checkbox" id="xext"> أدرج الأسئلة المصنفة «خارج الكتيب»</label></div>
+    <p class="note">الافتراضي: ${oo} سؤالًا موضوعيًا + 5 مقالي في ${UNITS.length} وحدات خلال ساعتين. المقالي يُصحَّح بالكلمات المفتاحية وقد يخطئ.</p>
+    <button class="btn primary" data-v="xmock">ابدأ المحاكاة</button></div>
+    <div class="card" style="margin-top:14px"><h2>اختبار بإجابة مؤجلة</h2><p class="muted">نفس فكرة الاختبار الحقيقي: تجيب عن الكل، ثم تراجع الإجابات والشرح بعد التسليم مع إحصائيات حسب الموضوع.</p>
+    <div class="row"><label>النطاق <select id="dscope" style="width:auto"><option value="all">كل المنهج</option>${UNITS.map(u=>`<option value="${u.id}">الوحدة ${u.n}</option>`).join('')}<option value="weak">نقاط ضعفي</option><option value="due">المستحق للمراجعة (${dueN})</option><option value="wrong">أخطائي السابقة</option></select></label><label>العدد <input type="number" id="dn" value="20" min="1" max="100" style="width:80px"></label><label>الوقت بالدقائق (0 = بلا وقت) <input type="number" id="dt" value="0" min="0" max="240" style="width:80px"></label></div>
+    <div class="row" style="margin-top:8px"><label><input type="checkbox" id="dext"> أدرج الأسئلة المصنفة «خارج الكتيب»</label></div>
+    ${xMsg?`<div class="callout">${esc(xMsg)}</div>`:''}<button class="btn primary" style="margin-top:10px" data-v="xdef">ابدأ</button></div>`}
+  if(X.done)return xResult(X);
+  const id=X.ids[X.i],q=QMAP[id],n=X.ids.length;
+  const answered=i=>{const k=X.ids[i],a=X.ans[k];return QMAP[k].t==='order'?!!X.mvd[k]:(a!==undefined&&a!==''&&a!==null)};
+  const cnt=X.ids.filter((_,i)=>answered(i)).length,rem=xRemain(X);
+  let h=`<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(X.label)}</b><span>${rem!=null?`<span class="chip xclock" id="xclock">⏱ ${fmtT(rem)}</span>`:''} <span class="muted">أجبت ${cnt} من ${n}</span></span></div>
+  <div class="xnav">${X.ids.map((k,i)=>`<button data-v="xgo" data-i="${i}" class="${i===X.i?'cur':''} ${answered(i)?'an':''} ${X.flag[k]?'fl':''}" aria-label="سؤال ${i+1}">${i+1}</button>`).join('')}</div></div>
+  <div class="card" style="margin-top:14px"><div class="qmeta"><span class="chip">السؤال ${X.i+1} من ${n}</span><span class="chip">${q.ex?'مقالي':TYPEN[q.t]}</span><span class="chip">الوحدة ${UMAP[TMAP[q.tp].u].n}</span>${X.flag[id]?'<span class="badge b-ext">معلّم للمراجعة</span>':''}</div><div class="qtext">${annH(q.q)}</div>`;
+  const a=X.ans[id];
+  if(q.t==='mcq'||q.t==='scen')h+='<div class="opts">'+X.perm[id].map(i=>`<button class="opt ${a===i?'sel':''}" data-v="xopt" data-i="${i}">${annH(q.o[i])}</button>`).join('')+'</div>';
+  else if(q.t==='tf')h+='<div class="opts">'+[true,false].map(v=>`<button class="opt ${a===v?'sel':''}" data-v="xtf" data-b="${v}">${v?'صح':'خطأ'}</button>`).join('')+'</div>';
+  else if(q.t==='fill')h+=`<div class="row" style="margin:12px 0"><input type="text" data-x="1" placeholder="اكتب إجابتك" value="${esc(a||'')}" autocomplete="off"></div>`;
+  else if(q.t==='order'){const o=X.ord[id];h+=`<ul class="ordl">${o.map((s,i)=>`<li><b>${i+1}</b><span>${annH(s)}</span><span class="sbtn" style="flex:none"><button class="btn sm" data-v="xmv" data-i="${i}" data-d="-1" ${i===0?'disabled':''} aria-label="أعلى">▲</button><button class="btn sm" data-v="xmv" data-i="${i}" data-d="1" ${i===o.length-1?'disabled':''} aria-label="أسفل">▼</button></span></li>`).join('')}</ul><p class="note">${X.mvd[id]?'تم تسجيل ترتيبك.':'حرّك العناصر لتسجل ترتيبك.'}</p>`}
+  else h+=`<textarea data-x="1" placeholder="اكتب إجابتك بأسلوبك" style="min-height:${q.ex?240:130}px">${esc(a||'')}</textarea><div class="note"><span id="xwc">${words(a||'')}</span> كلمة${q.wc?' — المطلوب '+q.wc+' كلمة على الأقل':''}</div>`;
+  h+=`<div class="row" style="margin-top:14px"><button class="btn" data-v="xprev" ${X.i===0?'disabled':''}>→ السابق</button><button class="btn" data-v="xnext" ${X.i===n-1?'disabled':''}>التالي ←</button><button class="btn" data-v="xflag">${X.flag[id]?'إلغاء التعليم':'علّم للمراجعة'}</button><button class="btn primary" data-v="xfin">${X.conf?'اضغط مرة أخرى لتسليم الاختبار الآن':'تسليم الاختبار'}</button></div>${X.conf?`<div class="callout">بقي ${n-cnt} سؤالًا بلا إجابة و${Object.keys(X.flag).filter(k=>X.flag[k]).length} معلّمة. بعد التسليم لا يمكن التعديل.</div>`:''}</div>`;
+  return h}
+function xResult(X){
+  const tot=X.res.length,ok=X.res.filter(r=>r.ok).length,pct=Math.round(ok/tot*100),un=X.res.filter(r=>!r.ans).length,spent=Math.round(((X.tEnd||Date.now())-X.t0)/60000);
+  const byT={},byU={};
+  X.res.forEach(r=>{const q=QMAP[r.id],t=TMAP[q.tp];[[byT,t.id],[byU,t.u]].forEach(([m,k])=>{const o=m[k]||(m[k]={ok:0,n:0,un:0});o.n++;if(r.ok)o.ok++;if(!r.ans)o.un++})});
+  const pc=o=>Math.round(o.ok/o.n*100),colr=p=>p>=80?'var(--good)':p>=50?'var(--warn)':'var(--bad)';
+  let h=`<div class="card"><h2>نتيجة: ${esc(X.label)}</h2><div class="big" style="color:${colr(pct)}">${pct}%</div><p>صحيح ${ok} من ${tot} · بلا إجابة ${un} · الزمن ${spent} دقيقة${X.lim?' من '+Math.round(X.lim/60):''}. ${pct>=80?'مستوى النجاح (80%).':'دون 80%.'} <span class="note">(80% حدّ استرشادي من المنصة، لا درجة رسمية.)</span></p>
+  <h3>حسب الوحدة</h3><div class="tbl"><table class="t"><tr><th>الوحدة</th><th>الصحيح</th><th>النسبة</th></tr>${UNITS.map(u=>byU[u.id]?`<tr><td>الوحدة ${u.n}: ${esc(u.title)}</td><td>${byU[u.id].ok}/${byU[u.id].n}</td><td style="color:${colr(pc(byU[u.id]))}">${pc(byU[u.id])}%</td></tr>`:'').join('')}</table></div>
+  <h3>حسب الموضوع</h3><div class="tbl"><table class="t"><tr><th>الموضوع</th><th>الصحيح</th><th>النسبة</th><th>بلا إجابة</th></tr>${Object.keys(byT).sort((a,b)=>pc(byT[a])-pc(byT[b])).map(k=>`<tr><td><button class="btn sm" data-a="learn" data-id="${k}">${esc(TMAP[k].title.slice(0,40))}</button></td><td>${byT[k].ok}/${byT[k].n}</td><td style="color:${colr(pc(byT[k]))}">${pc(byT[k])}%</td><td>${byT[k].un}</td></tr>`).join('')}</table></div>
+  <div class="row" style="margin-top:12px"><button class="btn primary" data-v="xcopy">نسخ تقرير الأخطاء</button><button class="btn" data-v="xtsv">نسخ كجدول (Excel)</button><button class="btn" data-a="qstart" data-s="retest" data-l="إعادة اختبار الأخطاء">أعد اختبار أخطائي</button><button class="btn" data-v="xnew">اختبار جديد</button></div>
+  <textarea id="xrep" style="margin-top:10px" placeholder="يظهر هنا تقرير الأخطاء عند النسخ"></textarea><div id="xrmsg" class="note"></div></div>
+  <div class="card" style="margin-top:14px"><h3>مراجعة الإجابات</h3><div class="row">${[['all','الكل'],['wrong','الخاطئة فقط'],['un','بلا إجابة'],['flag','المعلّمة']].map(([k,l])=>`<button class="btn sm ${X.view===k?'primary':''}" data-v="xview" data-k="${k}">${l}</button>`).join('')}</div>`;
+  X.res.forEach((r,i)=>{
+    if(X.view==='wrong'&&r.ok)return;if(X.view==='un'&&r.ans)return;if(X.view==='flag'&&!X.flag[r.id])return;
+    const q=QMAP[r.id],a=q.t==='order'?(X.mvd[r.id]?X.ord[r.id]:null):X.ans[r.id];
+    h+=`<div class="fb ${r.ok?'ok':'no'}" style="margin-top:12px"><b class="h">${i+1}) ${r.ok?'صحيح ✓':r.ans?'خطأ ✗':'بلا إجابة ✗'}</b><div class="qtext" style="font-size:1rem">${annH(q.q)}</div><div>إجابتك: <b>${esc(ansText(q,a))}</b></div>${r.ok?'':`<div>الصحيحة: <b>${esc(tCorrect(q))}</b></div>`}${q.t==='short'?`<div class="note">غطّيت ${r.hit||0} من ${q.keys.length} محاور (تصحيح آلي بالكلمات المفتاحية).</div>`:(q.e?`<div>${esc(q.e)}</div>`:'')}${(q.t==='mcq'||q.t==='scen')&&q.w&&!r.ok&&a!=null&&q.w[a]?`<div>لماذا ليست «${esc(q.o[a])}»؟ ${esc(q.w[a])}</div>`:''}${r.ok?'':whyTopic(q)}${srcHtml(q)}</div>`});
+  return h+'</div>'}
+function xWrongItems(X){return X.res.filter(r=>!r.ok).map(r=>{const q=QMAP[r.id];return {q,a:q.t==='order'?(X.mvd[r.id]?X.ord[r.id]:null):X.ans[r.id]}})}
+
+/* ---- مستمعات V2 ---- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-v]');if(!b)return;
+  const v=b.dataset.v,X=S.ex,say=(id,m)=>{const el=$(id);if(el)el.textContent=m};
+  switch(v){
+    case 'bkexp':{S.lastBackup=Date.now();save();copyTxt(envelope(),$('#xfer'),m=>say('#xmsg',m+' احفظ النص في مكان آمن.'));break}
+    case 'bkmerge':case 'bkimp':{try{const st=parseBackup($('#xfer').value);S=v==='bkmerge'?mergeState(S,st):Object.assign(def(),st);S.lastBackup=S.lastBackup||0;save();TU=null;Q=null;render();setTimeout(()=>say('#xmsg',v==='bkmerge'?'تم الدمج بنجاح.':'تم الاستبدال بنجاح.'),0)}catch(_){say('#xmsg','النص غير صالح. الصق نص النسخة الاحتياطية كاملًا.')}break}
+    case 'errcopy':copyTxt(errReport(curWrong(),'txt'),$('#xrep0'),m=>{});break;
+    case 'errtsv':copyTxt(errReport(curWrong(),'tsv'),$('#xrep0'),m=>{});break;
+    case 'xmock':xMock();break;
+    case 'xdef':xDef();break;
+    case 'xgo':X.i=+b.dataset.i;X.conf=false;save();render();break;
+    case 'xprev':X.i=Math.max(0,X.i-1);X.conf=false;save();render();window.scrollTo({top:0});break;
+    case 'xnext':X.i=Math.min(X.ids.length-1,X.i+1);X.conf=false;save();render();window.scrollTo({top:0});break;
+    case 'xopt':X.ans[X.ids[X.i]]=+b.dataset.i;save();render();break;
+    case 'xtf':X.ans[X.ids[X.i]]=b.dataset.b==='true';save();render();break;
+    case 'xmv':{const id=X.ids[X.i],i=+b.dataset.i,d=+b.dataset.d,o=X.ord[id];[o[i],o[i+d]]=[o[i+d],o[i]];X.mvd[id]=1;save();render();break}
+    case 'xflag':{const id=X.ids[X.i];X.flag[id]=!X.flag[id];save();render();break}
+    case 'xfin':if(X.conf)xFinish();else{X.conf=true;render()}break;
+    case 'xview':X.view=b.dataset.k;render();break;
+    case 'xcopy':copyTxt(errReport(xWrongItems(X),'txt'),$('#xrep'),m=>say('#xrmsg',m));break;
+    case 'xtsv':copyTxt(errReport(xWrongItems(X),'tsv'),$('#xrep'),m=>say('#xrmsg',m));break;
+    case 'xnew':S.ex=null;save();render();break;
+  }
+});
+let xSaveT=null;
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='sq'){sq=t.value;$('#sres').innerHTML=searchHtml(sq);return}
+  if(t.dataset&&t.dataset.x&&S.ex&&!S.ex.done){const X=S.ex,id=X.ids[X.i];X.ans[id]=t.value;const w=$('#xwc');if(w)w.textContent=words(t.value);clearTimeout(xSaveT);xSaveT=setTimeout(save,400)}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='pexam'){S.plan.exam=t.value;save();render()}
+  if(t.id==='bkfile'&&t.files&&t.files[0]){const fr=new FileReader();fr.onload=()=>{const x=$('#xfer');if(x)x.value=String(fr.result);const m=$('#xmsg');if(m)m.textContent='تمت قراءة الملف. اختر «دمج» أو «استبدال».'};fr.readAsText(t.files[0])}
+});
+setInterval(()=>{const X=S.ex;if(tab!=='exam'||!X||X.done||!X.lim)return;const r=xRemain(X),el=$('#xclock');if(el)el.textContent='⏱ '+fmtT(r);if(r<=0)xFinish()},1000);
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
@@ -1915,7 +2554,7 @@ document.addEventListener('click',e=>{
     case 'step':step=+b.dataset.i;render();break;
     case 'next':step=Math.min(6,step+1);render();break;
     case 'prev':step=Math.max(0,step-1);render();break;
-    case 'chk':{const t=TMAP[selTopic],st=chkState[t.id];const i=+b.dataset.i;st.pick=i;if(i===t.chk.a){st.done='ok';S.studied[t.id]=true;S.chk[t.id]=(S.chk[t.id]||0)+1;save()}else{st.wrong++;st.done=null}render();break}
+    case 'chk':{const t=TMAP[selTopic],st=chkState[t.id];const i=+b.dataset.i;st.pick=i;if(i===t.chk.a){st.done='ok';S.studied[t.id]=true;S.chk[t.id]=(S.chk[t.id]||0)+1;markAct('st');save()}else{st.wrong++;st.done=null}render();break}
     case 'retry':{const st=chkState[selTopic];st.pick=null;st.perm=shuffle(st.perm);render();break}
     case 'quiztopic':closePanel();startQuiz(id,'اختبار: '+TMAP[id].title);break;
     case 'qmenu':Q=null;render();break;
@@ -1927,7 +2566,7 @@ document.addEventListener('click',e=>{
     case 'mv':{const i=+b.dataset.i,d=+b.dataset.d,o=Q.cur.ord;[o[i],o[i+d]]=[o[i+d],o[i]];render();break}
     case 'qorder':record(Q.cur.ord.join('|')===Q.cur.q.items.join('|'));break;
     case 'qshort':{const v=$('#shortIn').value;if(!v.trim())break;const nv=norm(v),q=Q.cur.q;const hit=q.keys.filter(g=>g.some(k=>{const nk=norm(k);return nk&&nv.includes(nk)})).length;record(hit/q.keys.length>=0.6,{val:v,hit});break}
-    case 'override':{const c=Q.cur,arr=S.ans[c.q.id];c.ok=!c.ok;arr[arr.length-1].ok=c.ok;Q.res[Q.res.length-1].ok=c.ok;save();render();break}
+    case 'override':{const c=Q.cur,arr=S.ans[c.q.id];c.ok=!c.ok;arr[arr.length-1].ok=c.ok;Q.res[Q.res.length-1].ok=c.ok;srRedo(c.q.id,c.ok);save();render();break}
     case 'qnext':{
       if(Q.i+1<Q.list.length){Q.i++;prep()}
       else{Q.done=true;const ok=Q.res.filter(r=>r.ok).length;S.hist.push({ts:Date.now(),label:Q.label,ok,n:Q.res.length,pct:Math.round(ok/Q.res.length*100)});save()}
